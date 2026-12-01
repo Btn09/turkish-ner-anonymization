@@ -1,8 +1,11 @@
-# Türkçe Varlık Tanıma ve Belge Anonimleştirme
+# Turkish Named Entity Recognition and Document Anonymization
 
-Türkçe metinlerdeki **kişi, kurum, yer, tarih, para, unvan** gibi 19 tür adlandırılmış varlığı bulan bir model ve bunun
-üzerine kurulu bir **anonimleştirme** aracı: dilekçe, sözleşme, şikâyet kaydı gibi belgelerdeki kişisel bilgileri
-KVKK'ya uygun şekilde `[KİŞİ-1]`, `[KURUM-2]` gibi etiketlerle değiştiriyor.
+**English** | [Türkçe](README.tr.md)
+
+A model that finds 19 types of named entities in Turkish text, such as **person, organization, location, date, money and
+title**, and an **anonymization** tool built on top of it: it replaces personal information in documents such as petitions,
+contracts and complaint records with tags like `[KİŞİ-1]` (person) and `[KURUM-2]` (organization), in line with KVKK
+(the Turkish personal data protection law).
 
 ```
 Davacı Ayşe Demir, 12 Mart 2024 tarihinde Kızılay'daki Yıldız Market'ten aldığı ürünün bozuk çıktığını belirtmiştir.
@@ -16,125 +19,131 @@ Davacı [KİŞİ-1], [TARİH-1] tarihinde [YER-1]'daki [KURUM-2]'ten aldığı �
 etmiştir. [KİŞİ-2]'ya [TARİH-2]'te noter aracılığıyla ihtarname gönderilmiş, ancak [KURUM-2] cevap vermemiştir.
 ```
 
-Aynı kişi metinde her geçtiğinde aynı numarayı alıyor ve Türkçe ekler korunuyor ("Mehmet Kaya'ya" → "[KİŞİ-2]'ya"),
-böylece anonim metin hâlâ okunabiliyor. Örnek metin uydurma; tam hali [`ornekler/dilekce.txt`](ornekler/dilekce.txt).
+(A plaintiff states that a product bought from a store was faulty, the refund was refused by the store manager and a notice
+was sent through a notary. Persons, dates, places and organizations are replaced.)
 
-Üç yaklaşımı karşılaştırdım:
+The same person gets the same number every time they appear, and Turkish suffixes are preserved ("Mehmet Kaya'ya" →
+"[KİŞİ-2]'ya"), so the anonymized text stays readable. The example text is made up; the full version is in
+[`ornekler/dilekce.txt`](ornekler/dilekce.txt).
 
-- **BERTurk** (Türkçe BERT) ince ayarı
-- **XLM-RoBERTa** (100 dilde eğitilmiş model) ince ayarı
-- **Qwen3 14B**, sıfır eğitim: yerel LLM'e cümleyi verip varlıkları JSON olarak istemek
+I compared three approaches:
 
-## Veri
+- Fine-tuning **BERTurk** (Turkish BERT)
+- Fine-tuning **XLM-RoBERTa** (a model trained on 100 languages)
+- **Qwen3 14B**, zero-shot: giving the sentence to a local LLM and asking for the entities as JSON
+
+## Data
 
 [Turkish WikiNER](https://huggingface.co/datasets/turkish-nlp-suite/turkish-wikiNER) (Turkish NLP Suite, CC BY-SA 4.0):
-Vikipedi'den 17.967 eğitim, 1.000 doğrulama, 1.000 test cümlesi; OntoNotes etiket seti artı unvan, 19 tür.
-Ölçü: varlık düzeyinde F1 (`seqeval`), yani varlığın hem sınırı hem türü doğru olmalı.
+17,967 training, 1,000 validation and 1,000 test sentences from Wikipedia; the OntoNotes tag set plus title, 19 types.
+Metric: entity-level F1 (`seqeval`), i.e. both the boundaries and the type of an entity must be correct.
 
-## Sonuçlar
+## Results
 
-| Model | Test F1 (1.000 cümle) | Aynı 300 cümlede F1 | Eğitim | Hız |
+| Model | Test F1 (1,000 sentences) | F1 on the same 300 sentences | Training | Speed |
 | --- | --- | --- | --- | --- |
-| **BERTurk** | **0,797** | **0,785** | 1,5 dk | 0,3 ms/cümle (grup halinde) |
-| XLM-RoBERTa | 0,793 | 0,778 | 2,2 dk | 0,3 ms/cümle |
-| Qwen3 14B, sıfır eğitim | | 0,435 | yok | 2.662 ms/cümle |
+| **BERTurk** | **0.797** | **0.785** | 1.5 min | 0.3 ms/sentence (batched) |
+| XLM-RoBERTa | 0.793 | 0.778 | 2.2 min | 0.3 ms/sentence |
+| Qwen3 14B, zero-shot | | 0.435 | none | 2,662 ms/sentence |
 
-LLM her cümle için ayrı çağrıldığı için yalnızca ilk 300 test cümlesinde ölçüldü (13 dakika); adil karşılaştırma için
-diğer iki model de aynı 300 cümlede ölçüldü. Süreler RTX 5070 Ti'de.
+Since the LLM is called separately for each sentence, it was measured only on the first 300 test sentences (13 minutes);
+for a fair comparison, the other two models were also measured on the same 300 sentences. Times are on an RTX 5070 Ti.
 
-![tür bazında F1](degerlendirme/grafikler/tur_f1.png)
+![F1 by type](degerlendirme/grafikler/tur_f1.png)
 
-### Ne öğrendim
+### What I learned
 
-- **Türkçeye özel model çok az önde.** BERTurk, 100 dilde eğitilmiş XLM-R'den yalnızca 0,004 F1 iyi; ama yarı boyutta
-  (110 milyon parametre, XLM-R yaklaşık 280 milyon) ve daha hızlı eğitiliyor. Bu veri boyutunda çok dilli model de Türkçeyi iyi
-  öğreniyor.
-- **Kişi en kolay tür** (F1 0,91): anonimleştirmede en önemli tür olduğu için iyi bir haber. Zor türler unvan (0,56),
-  kanun (0,43; testte yalnızca 6 tane) ve saat (0,22; 4 tane). Az örnekli türlerde sonuç güvenilir değil.
-- **İnce ayarlı küçük model, sıfır eğitimli büyük LLM'den çok daha iyi** (0,785'e karşı 0,435) ve yüzlerce kat hızlı.
-  LLM kişi (0,67) ve eser (0,67) gibi türlerde makul, ama sayı (0,13), tarih (0,19), unvan (0,08) ve sırada (0) çok
-  zayıf. Bu türlerde sınırlar veri setinin etiketleme kurallarına bağlı (ör. bir tarih ifadesinin hangi kelimelerinin
-  varlığa dahil edildiği); ince ayarlı model bu kuralları eğitim verisinden öğreniyor, LLM ise kendi yorumunu yapıyor. Ayrıca LLM'in yazdığı varlık cümledeki
-  kelimelerle birebir eşleşmezse (ör. eki atlanırsa) yanlış sayılıyor; bu ölçü LLM için katı.
-- **Sonuç:** Belli bir etiket şemasına uyması gereken, çok sayıda belge işleyen bir sistemde ince ayarlı BERT; şeması
-  belli olmayan, az sayıda ve değişken istek için LLM daha uygun.
+- **The Turkish-specific model is only slightly ahead.** BERTurk is just 0.004 F1 better than XLM-R, which was trained on 100
+  languages; but it is half the size (110 million parameters vs about 280 million for XLM-R) and trains faster. At this data
+  size, the multilingual model also learns Turkish well.
+- **Person is the easiest type** (F1 0.91): good news, since it is the most important type for anonymization. The hard types
+  are title (0.56), law (0.43; only 6 in the test set) and time (0.22; 4 in the test set). Results for rare types are not reliable.
+- **A small fine-tuned model is much better than a large zero-shot LLM** (0.785 vs 0.435) and hundreds of times faster.
+  The LLM is reasonable on types such as person (0.67) and work of art (0.67), but very weak on cardinal numbers (0.13),
+  dates (0.19), titles (0.08) and ordinals (0). For these types the boundaries depend on the dataset's annotation rules (e.g.
+  which words of a date expression are part of the entity); the fine-tuned model learns these rules from the training data,
+  while the LLM applies its own interpretation. Also, if the entity the LLM writes does not exactly match the words in the
+  sentence (e.g. it drops a suffix), it counts as wrong; this metric is strict for the LLM.
+- **Conclusion:** for a system that must follow a specific tag scheme and process many documents, a fine-tuned BERT; for a
+  small number of varied requests with no fixed scheme, an LLM is a better fit.
 
-## Anonimleştirme
+## Anonymization
 
 `src/varlik.py`:
 
-- Varsayılan olarak **kişi, kurum, yer ve tarih** gizleniyor (kişiyi doğrudan ya da dolaylı tanımlayabilecek türler);
-  hangi türlerin gizleneceği seçilebiliyor.
-- Aynı varlık her geçtiğinde aynı numara: kök ve ek ayrılıyor, "Ayşe Demir" ve "Ayşe Demir'e" aynı kişi.
-- Eksik bulunan bir isim maskelenmeden kalır; kişi türünde F1 0,91 olduğu için hassas belgelerde insan kontrolü
-  ya da ek kurallar (ör. TC kimlik no, telefon için düzenli ifadeler) önerilir.
+- By default **person, organization, location and date** are hidden (types that can identify a person directly or
+  indirectly); which types to hide can be chosen.
+- The same entity gets the same number every time: the stem and suffix are separated, so "Ayşe Demir" and "Ayşe Demir'e"
+  are the same person.
+- A name the model misses stays unmasked; since F1 on the person type is 0.91, human review or additional rules (e.g. regular
+  expressions for Turkish ID numbers and phone numbers) are recommended for sensitive documents.
 
-## API ve demo
+## API and demo
 
-Eğitilmiş BERTurk modeli (421 MB) [Releases](../../releases) altında; `models/berturk/` klasörüne açın.
+The trained BERTurk model (421 MB) is under [Releases](../../releases); extract it to `models/berturk/`.
 
 ```bash
 uvicorn api.app:app      # http://127.0.0.1:8000/docs
 python demo.py           # http://127.0.0.1:7860
 ```
 
-| Uç nokta | Açıklama |
+| Endpoint | Description |
 | --- | --- |
-| `POST /varliklar` | Metindeki varlıklar, türleri ve karakter konumları |
-| `POST /anonimlestir` | Anonim metin; `turler` ile gizlenecek türler seçilebilir |
-| `GET /turler` | 19 tür ve Türkçe adları |
+| `POST /varliklar` | Entities in the text, their types and character positions |
+| `POST /anonimlestir` | Anonymized text; types to hide can be chosen with `turler` |
+| `GET /turler` | The 19 types and their Turkish names |
 
 ```json
 {"metin": "Ayşe Demir İstanbul'da Mehmet Kaya ile görüştü."}
 ```
 
-Docker ile (model `models/berturk/` altındayken):
+With Docker (with the model under `models/berturk/`):
 
 ```bash
 docker build -t turkce-ner .
 docker run -p 8000:8000 turkce-ner
 ```
 
-## Çalıştırma
+## Running
 
 ```bash
 pip install -r requirements.txt
 python -c "from huggingface_hub import snapshot_download as s; s('turkish-nlp-suite/turkish-wikiNER', repo_type='dataset', local_dir='data/turkish-wikiNER'); s('dbmdz/bert-base-turkish-cased', local_dir='data/taban/bert-base-turkish-cased'); s('FacebookAI/xlm-roberta-base', local_dir='data/taban/xlm-roberta-base')"
 python -m src.egit --taban data/taban/bert-base-turkish-cased --ad berturk
 python -m src.egit --taban data/taban/xlm-roberta-base --ad xlm-roberta --ogrenme 3e-5
-python -m src.llm_ner --adet 300           # Ollama'da qwen3:14b gerekli
+python -m src.llm_ner --adet 300           # requires qwen3:14b in Ollama
 python -m src.grafikler
 pytest
 ```
 
-## Klasör yapısı
+## Project structure
 
 ```
 src/
-  veri.py          WikiNER okuma, tür adları
-  egit.py          BERT tabanlı modellerin ince ayarı ve test raporu
-  llm_ner.py       LLM ile sıfır eğitim, BIO etiketlerine çevirme
-  varlik.py        metinden varlık çıkarma, anonimleştirme
+  veri.py          WikiNER loading, type names
+  egit.py          fine-tuning of BERT-based models and test report
+  llm_ner.py       zero-shot with an LLM, conversion to BIO tags
+  varlik.py        entity extraction from text, anonymization
   grafikler.py
-api/app.py         FastAPI servisi
-demo.py            Gradio arayüzü
-degerlendirme/     model bazında sonuçlar (tür bazında kesinlik, duyarlılık, F1), grafik
-tests/             birim ve API testleri
+api/app.py         FastAPI service
+demo.py            Gradio interface
+degerlendirme/     per-model results (precision, recall, F1 by type), figure
+tests/             unit and API tests
 ```
 
-## Sınırlamalar
+## Limitations
 
-- Veri Vikipedi; resmî yazışma, sosyal medya ya da konuşma dilinde başarı farklı olabilir. Hukuk belgeleri için o
-  alandan etiketli veriyle ek ince ayar gerekir.
-- Model TC kimlik numarası, telefon, e-posta, IBAN gibi kişisel verileri tanımıyor (veri setinde yok); bunlar için
-  düzenli ifade tabanlı bir katman eklenmeli.
+- The data is Wikipedia; performance may differ on official correspondence, social media or spoken language. Legal documents
+  would need additional fine-tuning on labeled data from that domain.
+- The model does not recognize personal data such as Turkish ID numbers, phone numbers, e-mail addresses or IBANs (they are
+  not in the dataset); a regular-expression-based layer should be added for them.
 
-## Kaynaklar
+## References
 
 - S. Schweter. *BERTurk: BERT models for Turkish.* 2020 (`dbmdz/bert-base-turkish-cased`, MIT).
-- A. Conneau ve ark. *Unsupervised Cross-lingual Representation Learning at Scale.* ACL 2020 (XLM-RoBERTa, MIT).
+- A. Conneau et al. *Unsupervised Cross-lingual Representation Learning at Scale.* ACL 2020 (XLM-RoBERTa, MIT).
 - D. Altinok. *A Diverse Set of Freely Available Linguistic Resources for Turkish.* ACL 2023 (Turkish NLP Suite).
 
-## Yazar
+## Author
 
-Batın Dikilitaş, Kocaeli Üniversitesi Yapay Zeka ve Makine Öğrenmesi
+Batın Dikilitaş, Kocaeli University, Artificial Intelligence and Machine Learning
