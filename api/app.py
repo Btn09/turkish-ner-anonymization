@@ -41,7 +41,7 @@ async def lifespan(app):
     durum.clear()
 
 
-app = FastAPI(title="Türkçe Varlık Tanıma", lifespan=lifespan)
+app = FastAPI(title="Turkish NER and Anonymization", lifespan=lifespan)
 
 
 @app.get("/turler")

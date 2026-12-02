@@ -23,8 +23,8 @@ def calistir(metin, turler):
     return vurgulu, anonimlestir(metin, v, secilen)
 
 
-with gr.Blocks(title="Türkçe Varlık Tanıma") as arayuz:
-    gr.Markdown("## Türkçe Varlık Tanıma ve Anonimleştirme\nMetindeki kişi, kurum, yer, tarih, para gibi varlıkları "
+with gr.Blocks(title="Turkish NER and Anonymization") as arayuz:
+    gr.Markdown("## Turkish NER and Anonymization\nMetindeki kişi, kurum, yer, tarih, para gibi varlıkları "
                 "bulur; seçilen türleri KVKK'ya uygun şekilde gizler.")
     giris = gr.Textbox(ORNEK, lines=10, label="Metin")
     turler = gr.CheckboxGroup(list(KISISEL_TURLER), value=list(KISISEL_TURLER), label="Gizlenecek türler")

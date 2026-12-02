@@ -100,8 +100,8 @@ python demo.py           # http://127.0.0.1:7860
 With Docker (with the model under `models/berturk/`):
 
 ```bash
-docker build -t turkce-ner .
-docker run -p 8000:8000 turkce-ner
+docker build -t turkish-ner-anonymization .
+docker run -p 8000:8000 turkish-ner-anonymization
 ```
 
 ## Running

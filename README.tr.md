@@ -93,8 +93,8 @@ python demo.py           # http://127.0.0.1:7860
 Docker ile (model `models/berturk/` altındayken):
 
 ```bash
-docker build -t turkce-ner .
-docker run -p 8000:8000 turkce-ner
+docker build -t turkish-ner-anonymization .
+docker run -p 8000:8000 turkish-ner-anonymization
 ```
 
 ## Çalıştırma
